@@ -26,6 +26,14 @@ function std(arr: number[], m?: number): number {
   return Math.sqrt(variance);
 }
 
+function maxOf(arr: number[]): number {
+  let max = arr[0];
+  for (let i = 1; i < arr.length; i++) {
+    if (arr[i] > max) max = arr[i];
+  }
+  return max;
+}
+
 function ptp(arr: number[]): number {
   let min = arr[0];
   let max = arr[0];
@@ -82,11 +90,11 @@ export function extractFeatures(samples: Sample[]): number[] {
   const gzMean = mean(gz); const gzStd = std(gz, gzMean);
 
   const accMagMean = mean(accMag); const accMagStd = std(accMag, accMagMean);
-  const accMagMax = Math.max(...accMag);
+  const accMagMax = maxOf(accMag);
   const accMagEnergy = accMag.reduce((acc, v) => acc + v * v, 0) / n;
 
   const gyroMagMean = mean(gyroMag); const gyroMagStd = std(gyroMag, gyroMagMean);
-  const gyroMagMax = Math.max(...gyroMag);
+  const gyroMagMax = maxOf(gyroMag);
   const gyroMagEnergy = gyroMag.reduce((acc, v) => acc + v * v, 0) / n;
 
   const axPtp = ptp(ax); const ayPtp = ptp(ay); const azPtp = ptp(az);

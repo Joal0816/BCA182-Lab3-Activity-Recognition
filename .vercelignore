@@ -1,0 +1,10 @@
+android-twa/
+artifacts/
+firmware/
+services/
+supabase/
+docs/
+tools/
+.pio/
+*.apk
+*.aab

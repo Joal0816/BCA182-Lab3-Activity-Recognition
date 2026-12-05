@@ -1,6 +1,8 @@
 import { Sample, extractFeatures } from "./features.js";
 import modelData from "./model.json" with { type: "json" };
 
+export const MODEL_VERSION: string = modelData.model_version;
+
 export interface PredictionResult {
   activity: "walk" | "run";
   confidence: number;

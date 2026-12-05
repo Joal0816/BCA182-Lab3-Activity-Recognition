@@ -1,36 +1,63 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { supabase } from "../lib/db.js";
+import { supabase, supabaseConfigured } from "../lib/db.js";
+import { sendJson } from "../lib/http.js";
+
+const DEFAULT_LIMIT = 50;
+const MAX_LIMIT = 100;
+const HISTORY_COLUMNS = "id,device_id,ts,activity,confidence,prob_walk,prob_run,model_version,created_at";
 
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
-  res.setHeader("Content-Type", "application/json");
-
-  if (supabase) {
-    const { data, error } = await supabase
-      .from("activity_records")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .limit(50);
-
-    if (!error && data) {
-      res.statusCode = 200;
-      res.end(JSON.stringify({ items: data }));
-      return;
-    }
+  if (req.method !== "GET") {
+    res.setHeader("Allow", "GET");
+    sendJson(res, 405, { error: "Method Not Allowed" });
+    return;
   }
 
-  // Fallback mock history
-  const now = Date.now();
-  const mockItems = Array.from({ length: 15 }).map((_, i) => ({
-    id: `rec-${i}`,
-    device_id: "rt-spark-01",
-    ts: new Date(now - i * 5000).toISOString(),
-    activity: i % 3 === 0 ? "run" : "walk",
-    confidence: 0.985,
-    prob_walk: i % 3 === 0 ? 0.015 : 0.985,
-    prob_run: i % 3 === 0 ? 0.985 : 0.015,
-    model_version: "logreg-v1-rtspark"
-  }));
+  if (!supabaseConfigured || !supabase) {
+    sendJson(res, 503, { error: "Database not configured" });
+    return;
+  }
 
-  res.statusCode = 200;
-  res.end(JSON.stringify({ items: mockItems }));
+  const url = new URL(req.url ?? "/", "http://localhost");
+  const limitParam = url.searchParams.get("limit");
+  const cursorParam = url.searchParams.get("cursor");
+
+  const limit = limitParam === null ? DEFAULT_LIMIT : Number(limitParam);
+  if (!Number.isInteger(limit) || limit < 1 || limit > MAX_LIMIT) {
+    sendJson(res, 400, { error: `limit must be an integer between 1 and ${MAX_LIMIT}` });
+    return;
+  }
+
+  let cursor: string | null = null;
+  if (cursorParam !== null) {
+    const parsed = Date.parse(cursorParam);
+    if (Number.isNaN(parsed)) {
+      sendJson(res, 400, { error: "cursor must be an ISO-8601 timestamp" });
+      return;
+    }
+    cursor = new Date(parsed).toISOString();
+  }
+
+  let query = supabase
+    .from("activity_records")
+    .select(HISTORY_COLUMNS)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+
+  if (cursor) {
+    query = query.lt("created_at", cursor);
+  }
+
+  const { data, error } = await query;
+
+  if (error) {
+    console.error("Supabase history query failed:", error);
+    sendJson(res, 502, { error: "Failed to load history" });
+    return;
+  }
+
+  const items = data ?? [];
+  const nextCursor = items.length === limit ? items[items.length - 1].created_at : null;
+
+  sendJson(res, 200, { items, next_cursor: nextCursor });
 }

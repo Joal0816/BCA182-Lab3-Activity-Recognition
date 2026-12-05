@@ -21,14 +21,14 @@ Dataset: Kaggle `vmalyi/run-or-walk` (88,588 samples, iPhone 5c on wrist, ~50 Hz
 
 ```
 RT-Spark (STM32F407ZGT6)
-  LSM6DSL accel+gyro  ──► window buffer ──► MQTT publish (1 msg/sec)
+  LSM6DSL accel+gyro  ──► 10-sample buffer ──► MQTT publish (1 msg/sec)
                                                 │ topic: lab3/<device_id>/telemetry
                                                 ▼
-                                    Managed MQTT broker (free tier, TLS)
-                                                │  rule/webhook  (serverless, no always-on worker)
-                                                ▼
-                              Vercel  POST /api/ingest   ◄── classifier runs here
+                                    MQTT broker (Mosquitto or managed)
                                                 │
+                                                ▼
+                              services/mqtt_bridge  ──► Vercel POST /api/ingest
+                                                │        (classifier runs here)
                                                 ▼
                                     Supabase Postgres  (activity_records)
                                                 │
@@ -46,18 +46,16 @@ QoS 0, JSON (compact), UTF-8.
 ```json
 {
   "device_id": "rt-spark-01",
-  "ts": "2026-10-07T03:00:00Z",
   "seq": 1234,
-  "hz": 25,
   "samples": [
     {"ax": 0.2650, "ay": -0.7814, "az": -0.0076, "gx": -0.0590, "gy": 0.0325, "gz": -2.9296}
   ]
 }
 ```
 
-- `samples` = one **1-second window** at **50 Hz** → 50 samples (honours the spec's *"take a sensor reading every second and send an MQTT message"* while still supplying temporal data for the model). 50 Hz is the rate the dataset author identified as optimal for gait capture.
-- Units per §0. `hz` = actual sample rate of the window (50).
-- **Rate mismatch is expected and must be handled.** The published Kaggle CSV is coarser (~2-5 Hz effective) than the author's 50 Hz recording. The classifier **must resample the incoming window to its training rate before feature extraction** so train/serve feature distributions match. Firmware must NOT compensate — it reports true `hz` and sends true units.
+- `samples` = one **1-second window** at **10 Hz** → 10 samples (honours the spec's *"take a sensor reading every second and send an MQTT message"* while still supplying temporal data for the model). The firmware's LSM6DSL task samples every 100 ms.
+- Units per §0. `hz` = actual sample rate of the window (10).
+- The deployed model was trained on 10-sample windows (`cloud/ml/train.py`), so the firmware sends exactly that window. Do not send a 50-sample window to this model without retraining and re-exporting `lib/model.json`.
 
 ## 3. Classifier contract
 
@@ -68,41 +66,32 @@ Input: window of N samples (≥ 15 usable). Output:
 ```
 
 Design constraints (graded):
-- **Temporal**: use sliding-window statistics over time (mean, std, min, max, IQR, energy, magnitude, cross-axis correlation, dominant frequency) — not single samples.
+- **Temporal**: the deployed 29-feature vector is: 6 axis means, 6 axis standard deviations, 4 accelerometer-magnitude statistics (mean/std/max/energy), 4 gyroscope-magnitude statistics, 6 axis peak-to-peak ranges, and 3 axis correlations (ax-ay, ax-az, ay-az). See `lib/features.ts`.
 - **Lightweight**: few parameters, trains in one batch, low memory.
 - **Probabilistic**: must output calibrated class probabilities.
 
 Chosen: windowed statistical features → **Logistic Regression** (probabilistic, interpretable, tiny). Gradient-boosted trees as a secondary comparator.
 
+The deployed model is **binary**: `walk` or `run`. There is no `idle` class; stationary windows are outside the training distribution and must not be presented as an `idle` prediction.
+
 ## 4. Database (Supabase Postgres)
 
-```sql
-create table activity_records (
-  id uuid primary key default gen_random_uuid(),
-  device_id text not null,
-  ts timestamptz not null,
-  activity text not null check (activity in ('walk','run')),
-  confidence real not null,
-  prob_walk real not null,
-  prob_run real not null,
-  window jsonb,
-  model_version text,
-  created_at timestamptz not null default now()
-);
-create index on activity_records (ts desc);
-create index on activity_records (device_id, ts desc);
-```
+Authoritative schema: `supabase/migrations/20261124000000_activity_records.sql`. Table `activity_records` stores `id`, `device_id`, `ts`,
+binary `activity` (`walk`/`run`), `confidence`, `prob_walk`, `prob_run`, the submitted `window` jsonb,
+`model_version`, and `created_at`. Indexes cover `ts` and `(device_id, ts)`. There is no `idle` value.
 
 ## 5. Web API (Vercel)
 
 | Method | Path | Purpose |
 |---|---|---|
-| `POST` | `/api/ingest` | Broker webhook. Classify window, insert record, return the classification. |
-| `GET` | `/api/predictions/latest` | Most recent record (real-time view). |
-| `GET` | `/api/history?limit=50&cursor=…` | Paginated history for the app. |
-| `GET` | `/api/health` | Liveness + model version. |
+| `POST` | `/api/ingest` | Broker/device webhook. Validate, classify, insert, return the stored record. |
+| `GET` | `/api/predictions/latest` | Most recent stored record; `404` when none exist. |
+| `GET` | `/api/history?limit=50&cursor=…` | Newest-first history. `limit` 1–100; `cursor` is the last item's `created_at`; response `{ items, next_cursor }`. |
+| `GET` | `/api/health` | Liveness, model version, and whether the database is configured. |
 
-Errors: JSON `{ "error": "..." }` with correct HTTP status. No secrets in responses.
+Errors: JSON `{ "error": "..." }` with the correct status. `503` when the database is unconfigured,
+`502` when a database operation fails, `400` for invalid input, `401` for a bad ingest token.
+Endpoints **must not** return generated or fallback telemetry. No secrets in responses.
 
 ## 6. PWA
 
@@ -113,10 +102,17 @@ Errors: JSON `{ "error": "..." }` with correct HTTP status. No secrets in respon
 ## 7. Credentials / config (never commit)
 
 `LAB3_*` env vars on Vercel; firmware `secrets.h` (git-ignored):
-- `MQTT_HOST`, `MQTT_PORT`, `MQTT_USER`, `MQTT_PASS`, `DEVICE_ID`
-- `WIFI_SSID`, `WIFI_PASS`
-- `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`
-- `MODEL_PATH`
+- `WIFI_SSID`, `WIFI_PASSWORD`
+- `MQTT_BROKER_HOST`, `MQTT_BROKER_PORT`, `MQTT_CLIENT_ID`
+- `MQTT_TOPIC_TELEMETRY`, optional `MQTT_USERNAME` / `MQTT_PASSWORD`
+- `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (or `SUPABASE_ANON_KEY`)
+- `INGEST_TOKEN` (when set, `/api/ingest` requires `x-ingest-token`)
+
+The bridge uses `MQTT_HOST`, `MQTT_PORT`, `MQTT_TOPIC`, `MQTT_USERNAME`,
+`MQTT_PASSWORD`, `INGEST_URL`, and `INGEST_TOKEN`; see
+`services/mqtt_bridge/env.example`.
+
+The classifier loads the bundled `lib/model.json`; there is no runtime `MODEL_PATH`.
 
 ## 8. Review gate
 

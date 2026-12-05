@@ -1,0 +1,91 @@
+# Laboratory Activity No. 3: Activity Recognition
+
+**Course:** BCA 182 Embedded Systems Programming  
+**Platform:** RT-Thread RT-Spark, STM32F407ZGT6  
+**Firmware:** STM32Cube HAL + FreeRTOS + PlatformIO  
+**Cloud:** MQTT broker -> ingest bridge -> Vercel API -> Supabase  
+**Client:** Kinesis OS PWA (TWA packaging instructions in `APK_PACKAGING.md`)
+
+> This Markdown file is the authoritative report source. The PDF in this
+> directory is generated from it; regenerate the PDF after editing this file.
+
+## 1. Objective and architecture
+
+The system classifies walk and run motion from the onboard LSM6DSL and exposes
+the prediction to a mobile client. The data path is:
+
+```
+LSM6DSL (I2C1)
+  -> FreeRTOS sensor task
+  -> 10-sample / 1 s window
+  -> MQTT publish (RW007 SPI2)
+  -> MQTT broker
+  -> services/mqtt_bridge
+  -> POST /api/ingest
+  -> 29-feature logistic regression
+  -> Supabase activity_records
+  -> /api/predictions/latest, /api/history
+  -> PWA / Android TWA
+```
+
+## 2. Firmware
+
+- **Sensor:** LSM6DSL at I2C address `0x6A` on PB8/PB9. The driver sets the
+  accelerometer and gyroscope to 52 Hz, converts acceleration to `g`, and
+  angular velocity to `rad/s`.
+- **Sampling:** the sensor task reads one sample every 100 ms. A window is
+  exactly 10 samples (approximately 1 s), matching `cloud/ml/train.py` and
+  `lib/features.ts`.
+- **Failure behavior:** a failed sensor read drops the window and logs the
+  failure. The firmware does not generate synthetic walk/run samples.
+- **RTOS:** three FreeRTOS tasks: Sensor, Telemetry, and Health. A one-slot
+  queue carries the latest window; the telemetry task keeps the newest unsent
+  payload.
+- **Transport:** RW007 over SPI2 (SCK PB13, MISO PC2, MOSI PC3, CS PF10, RST
+  PG15, INT PG11), lwIP in `NO_SYS` mode, and a minimal MQTT 3.1.1 client.
+  The client sends CONNECT, PUBLISH QoS 0, and PINGREQ, and consumes
+  CONNACK/PINGRESP.
+- **Topic:** `lab3/rt-spark-01/telemetry`. Payload:
+  `{"device_id","seq","samples":[{"ax","ay","az","gx","gy","gz"}]}`.
+- **Build:** `pio run -e rt_spark_f407` passes. PlatformIO reports 68,448 bytes
+  RAM and 65,544 bytes flash.
+
+## 3. Cloud classifier and API
+
+- **Dataset:** Kaggle `vmalyi/run-or-walk`, 88,588 records, acceleration in
+  `g` including gravity, gyroscope in `rad/s`.
+- **Features:** 29 values from `lib/features.ts`: 6 axis means, 6 axis
+  standard deviations, 4 acceleration-magnitude statistics, 4
+  gyroscope-magnitude statistics, 6 peak-to-peak ranges, and 3 axis
+  correlations.
+- **Model:** standardized logistic regression in `lib/model.json`. The
+  training metrics in `cloud/ml/metrics.json` report 0.99978 accuracy on the
+  held-out split. These are benchmark metrics, not a live-board accuracy claim.
+- **API:** `POST /api/ingest` validates the window, classifies it, and inserts
+  the record. `GET /api/predictions/latest`, `GET /api/history`, and
+  `GET /api/health` serve the client. `x-ingest-token` is required when
+  `INGEST_TOKEN` is configured.
+- **Bridge:** `services/mqtt_bridge` subscribes to `lab3/+/telemetry` and
+  forwards each payload to `/api/ingest`.
+
+## 4. Client
+
+The PWA polls the latest prediction every 1.5 s and displays the live activity,
+confidence, probabilities, and a 20-item history. It includes a phone-motion
+test mode that posts a 10-sample window to `/api/ingest`.
+
+The TWA/APK packaging procedure is documented in `docs/APK_PACKAGING.md`.
+Signed artifacts are `artifacts/kinesis-bca182-lab3.apk` and
+`artifacts/kinesis-bca182-lab3.aab`; the Bubblewrap project is in
+`android-twa/`. The package is `tech.joalvergs.kinesis`, version 1, min SDK 24.
+The APK signature v2/v3 verification passed; physical-device installation was
+not performed in this workspace.
+
+## 5. Verification and limitations
+
+- `pio run -e rt_spark_f407` passes.
+- `python -m py_compile services/mqtt_bridge/bridge.py` passes.
+- The firmware has not been uploaded or connected to a live broker in this
+  workspace. RW007 wiring, Wi-Fi association, MQTT delivery, Supabase
+  insertion, and PWA display remain hardware/runtime evidence to collect.
+- This report reflects the current source tree; regenerate the PDF after edits.

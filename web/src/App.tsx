@@ -1,12 +1,13 @@
 import { useState, useEffect, useRef } from 'react';
-import { Activity, Footprints, Zap, History, Radio, Cpu, Layers, Smartphone, Sparkles, Moon } from 'lucide-react';
+import { Activity, Footprints, Zap, History, Radio, Cpu, Layers, Smartphone, Sparkles } from 'lucide-react';
 
 interface Prediction {
+  id?: string;
   device_id: string;
   ts: string;
-  activity: 'idle' | 'walk' | 'run';
+  created_at?: string;
+  activity: 'walk' | 'run';
   confidence: number;
-  prob_idle?: number;
   prob_walk: number;
   prob_run: number;
   model_version: string;
@@ -22,20 +23,16 @@ interface MotionSample {
   gz: number;
 }
 
-export function App() {
-  const [latest, setLatest] = useState<Prediction>({
-    device_id: 'rt-spark-01',
-    ts: new Date().toISOString(),
-    activity: 'idle',
-    confidence: 0.995,
-    prob_idle: 0.995,
-    prob_walk: 0.003,
-    prob_run: 0.002,
-    model_version: 'logreg-v2-tri-activity'
-  });
+function appendHistory(prev: Prediction[], next: Prediction): Prediction[] {
+  const key = next.id ?? next.ts;
+  if (prev.length > 0 && (prev[0].id ?? prev[0].ts) === key) return prev;
+  return [next, ...prev.filter(item => (item.id ?? item.ts) !== key)].slice(0, 20);
+}
 
+export function App() {
+  const [latest, setLatest] = useState<Prediction | null>(null);
   const [history, setHistory] = useState<Prediction[]>([]);
-  const [isLive] = useState(true);
+  const [connected, setConnected] = useState(false);
 
   // Phone IMU Real-time live testing state
   const [phoneTracking, setPhoneTracking] = useState(false);
@@ -112,14 +109,14 @@ export function App() {
                 ts: new Date().toISOString(),
                 activity: data.prediction.activity,
                 confidence: data.prediction.confidence,
-                prob_idle: data.prediction.prob_idle ?? 0,
                 prob_walk: data.prediction.prob_walk,
                 prob_run: data.prediction.prob_run,
                 model_version: data.prediction.model_version,
                 source: 'phone_live_sensor'
               };
               setLatest(pred);
-              setHistory(prev => [pred, ...prev.slice(0, 19)]);
+              setConnected(true);
+              setHistory(prev => appendHistory(prev, pred));
             }
           })
           .catch(() => {});
@@ -138,44 +135,43 @@ export function App() {
 
     const interval = setInterval(async () => {
       try {
-        const res = await fetch('/api/predictions/latest');
-        if (res.ok) {
-          const data = await res.json();
-          setLatest(data);
-          setHistory(prev => [data, ...prev.slice(0, 19)]);
+        const res = await fetch('/api/predictions/latest', { cache: 'no-store' });
+        if (res.status === 404) {
+          setConnected(true);
+          return;
         }
+        if (!res.ok) {
+          setConnected(false);
+          return;
+        }
+        const data = (await res.json()) as Prediction;
+        setConnected(true);
+        setLatest(data);
+        setHistory(prev => appendHistory(prev, data));
       } catch {
-        // Fallback simulation
+        setConnected(false);
       }
     }, 1500);
 
     return () => clearInterval(interval);
   }, [phoneTracking]);
 
-  const getActivityStyle = (activity: 'idle' | 'walk' | 'run') => {
+  const getActivityStyle = (activity: 'walk' | 'run') => {
     switch (activity) {
-      case 'idle':
-        return {
-          card: 'bg-indigo-500/10 border-2 border-indigo-500/40 text-indigo-400 shadow-xl shadow-indigo-500/10',
-          dot: 'bg-indigo-400',
-          icon: <Moon className="w-16 h-16 animate-pulse" />
-        };
       case 'walk':
         return {
           card: 'bg-emerald-500/10 border-2 border-emerald-500/40 text-emerald-400 shadow-xl shadow-emerald-500/10',
-          dot: 'bg-emerald-400',
           icon: <Footprints className="w-16 h-16 animate-pulse" />
         };
       case 'run':
         return {
           card: 'bg-amber-500/10 border-2 border-amber-500/40 text-amber-400 shadow-xl shadow-amber-500/10',
-          dot: 'bg-amber-400',
           icon: <Zap className="w-16 h-16 animate-bounce" />
         };
     }
   };
 
-  const currentStyle = getActivityStyle(latest.activity);
+  const currentStyle = latest ? getActivityStyle(latest.activity) : null;
 
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col font-sans selection:bg-cyan-500 selection:text-black">
@@ -218,10 +214,12 @@ export function App() {
           <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-zinc-900/80 border border-zinc-800 text-xs font-mono">
             <span
               className={`w-2 h-2 rounded-full ${
-                isLive ? 'bg-emerald-400 animate-pulse shadow-sm shadow-emerald-400' : 'bg-zinc-600'
+                connected || phoneTracking ? 'bg-emerald-400 animate-pulse shadow-sm shadow-emerald-400' : 'bg-zinc-600'
               }`}
             />
-            <span className="text-zinc-300">{phoneTracking ? 'PHONE IMU' : 'CLOUD STREAM'}</span>
+            <span className="text-zinc-300">
+              {phoneTracking ? 'PHONE IMU' : connected ? 'CLOUD STREAM' : 'NO SIGNAL'}
+            </span>
           </div>
         </div>
       </header>
@@ -237,22 +235,27 @@ export function App() {
               <span className="text-xs font-mono uppercase tracking-wider text-zinc-400 flex items-center gap-2">
                 <Radio className="w-3.5 h-3.5 text-cyan-400" /> Active Movement Classification
               </span>
-              <span className="text-xs font-mono text-zinc-500">Node: {latest.device_id}</span>
+              <span className="text-xs font-mono text-zinc-500">Node: {latest?.device_id ?? 'unassigned'}</span>
             </div>
 
             <div className="flex flex-col sm:flex-row items-center gap-8 my-6">
               <div
-                className={`w-32 h-32 rounded-3xl flex items-center justify-center transition-all duration-500 ${currentStyle.card}`}
+                className={`w-32 h-32 rounded-3xl flex items-center justify-center transition-all duration-500 ${
+                  currentStyle ? currentStyle.card : 'bg-zinc-900 border-2 border-zinc-800 text-zinc-600'
+                }`}
               >
-                {currentStyle.icon}
+                {currentStyle ? currentStyle.icon : <Activity className="w-16 h-16" />}
               </div>
 
               <div className="space-y-2 text-center sm:text-left">
                 <div className="text-4xl sm:text-6xl font-bold tracking-tight uppercase text-white font-mono">
-                  {latest.activity}
+                  {latest ? latest.activity : '—'}
                 </div>
                 <p className="text-sm text-zinc-400 font-mono">
-                  Confidence Score: <span className="text-zinc-200 font-semibold">{(latest.confidence * 100).toFixed(1)}%</span>
+                  Confidence Score:{' '}
+                  <span className="text-zinc-200 font-semibold">
+                    {latest ? `${(latest.confidence * 100).toFixed(1)}%` : '—'}
+                  </span>
                 </p>
                 {phoneTracking && (
                   <p className="text-xs text-cyan-400 font-mono flex items-center gap-1 justify-center sm:justify-start">
@@ -281,29 +284,16 @@ export function App() {
             )}
 
             {/* Posterior Probability Bars */}
-            <div className="grid grid-cols-3 gap-3 mt-6 pt-6 border-t border-zinc-800/60 font-mono">
-              <div className="space-y-1.5">
-                <div className="flex justify-between text-xs text-zinc-400">
-                  <span>P(IDLE)</span>
-                  <span className="text-zinc-200">{((latest.prob_idle ?? 0) * 100).toFixed(1)}%</span>
-                </div>
-                <div className="w-full h-1.5 rounded-full bg-zinc-800 overflow-hidden">
-                  <div
-                    className="h-full bg-indigo-500 transition-all duration-300 rounded-full"
-                    style={{ width: `${(latest.prob_idle ?? 0) * 100}%` }}
-                  />
-                </div>
-              </div>
-
+            <div className="grid grid-cols-2 gap-3 mt-6 pt-6 border-t border-zinc-800/60 font-mono">
               <div className="space-y-1.5">
                 <div className="flex justify-between text-xs text-zinc-400">
                   <span>P(WALK)</span>
-                  <span className="text-zinc-200">{(latest.prob_walk * 100).toFixed(1)}%</span>
+                  <span className="text-zinc-200">{((latest?.prob_walk ?? 0) * 100).toFixed(1)}%</span>
                 </div>
                 <div className="w-full h-1.5 rounded-full bg-zinc-800 overflow-hidden">
                   <div
                     className="h-full bg-emerald-500 transition-all duration-300 rounded-full"
-                    style={{ width: `${latest.prob_walk * 100}%` }}
+                    style={{ width: `${(latest?.prob_walk ?? 0) * 100}%` }}
                   />
                 </div>
               </div>
@@ -311,12 +301,12 @@ export function App() {
               <div className="space-y-1.5">
                 <div className="flex justify-between text-xs text-zinc-400">
                   <span>P(RUN)</span>
-                  <span className="text-zinc-200">{(latest.prob_run * 100).toFixed(1)}%</span>
+                  <span className="text-zinc-200">{((latest?.prob_run ?? 0) * 100).toFixed(1)}%</span>
                 </div>
                 <div className="w-full h-1.5 rounded-full bg-zinc-800 overflow-hidden">
                   <div
                     className="h-full bg-amber-500 transition-all duration-300 rounded-full"
-                    style={{ width: `${latest.prob_run * 100}%` }}
+                    style={{ width: `${(latest?.prob_run ?? 0) * 100}%` }}
                   />
                 </div>
               </div>
@@ -346,7 +336,7 @@ export function App() {
                 <Layers className="w-3.5 h-3.5" /> INGESTION
               </div>
               <div className="text-sm font-medium text-zinc-200">Vercel + Supabase</div>
-              <div className="text-xs text-zinc-500 font-mono mt-0.5">Windowed LR (Idle/Walk/Run)</div>
+              <div className="text-xs text-zinc-500 font-mono mt-0.5">Windowed LR (Walk/Run)</div>
             </div>
           </div>
         </section>
@@ -369,11 +359,7 @@ export function App() {
                 <div className="flex items-center gap-2.5">
                   <span
                     className={`w-2 h-2 rounded-full ${
-                      item.activity === 'idle'
-                        ? 'bg-indigo-400'
-                        : item.activity === 'run'
-                        ? 'bg-amber-400'
-                        : 'bg-emerald-400'
+                      item.activity === 'run' ? 'bg-amber-400' : 'bg-emerald-400'
                     }`}
                   />
                   <span className="font-semibold uppercase text-zinc-200">{item.activity}</span>
