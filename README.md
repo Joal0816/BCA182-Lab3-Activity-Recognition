@@ -97,7 +97,7 @@ for up to 350 minutes per dispatch; trigger it before the demo. The local
 
 ## Current verification boundary
 
-`pio run -e rt_spark_f407` passes at 64,776 bytes flash and 69,972 bytes RAM.
+`pio run -e rt_spark_f407` passes at 64,832 bytes flash and 71,572 bytes RAM.
 The firmware was flashed over ST-Link and the onboard ICM20608 was verified at
 `WHO_AM_I=0xAF` on soft I2C2; 10 Hz windows are queued and the first stationary
 sample reads approximately 1.07 g with gyro noise around 0.01 rad/s.

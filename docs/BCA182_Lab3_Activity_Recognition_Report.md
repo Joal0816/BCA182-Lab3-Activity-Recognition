@@ -54,8 +54,8 @@ ICM20608 (soft I2C2, PF1/PF0)
   CONNACK/PINGRESP.
 - **Topic:** `lab3/rt-spark-01/telemetry`. Payload:
   `{"device_id","seq","samples":[{"ax","ay","az","gx","gy","gz"}]}`.
-- **Build:** `pio run -e rt_spark_f407` passes. PlatformIO reports 69,972 bytes
-  RAM and 64,776 bytes flash.
+- **Build:** `pio run -e rt_spark_f407` passes. PlatformIO reports 71,572 bytes
+  RAM and 64,832 bytes flash.
 
 ## 3. Cloud classifier and API
 
@@ -94,7 +94,7 @@ Physical-device installation was not performed in this workspace.
 
 ## 5. Verification and limitations
 
-- `pio run -e rt_spark_f407` passes at 64,776 bytes flash and 69,972 bytes RAM.
+- `pio run -e rt_spark_f407` passes at 64,832 bytes flash and 71,572 bytes RAM.
 - `python -m py_compile services/mqtt_bridge/bridge.py` passes.
 - **Sensor hardware (2026-12-07):** the image was flashed over ST-Link on
   `COM7`. The boot log reports `ICM20608 ready WHO_AM_I=0xAF PWR1=0x01
