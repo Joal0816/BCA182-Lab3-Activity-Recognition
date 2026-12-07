@@ -84,8 +84,10 @@ The TWA/APK packaging procedure is documented in `docs/APK_PACKAGING.md`.
 Signed artifacts are `artifacts/kinesis-bca182-lab3.apk` and
 `artifacts/kinesis-bca182-lab3.aab`; the Bubblewrap project is in
 `android-twa/`. The package is `tech.joalvergs.kinesis`, version 1, min SDK 24.
-The APK signature v2/v3 verification passed; physical-device installation was
-not performed in this workspace.
+The APK signature v2/v3 verification passed; its SHA-256 is
+`1c76429c28f01b2a724c2fb319dff4af266eab3040824688f4bf3ee47cd9bcd8`, and
+`/.well-known/assetlinks.json` serves the matching certificate fingerprint.
+Physical-device installation was not performed in this workspace.
 
 ## 5. Verification and limitations
 
