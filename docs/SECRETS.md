@@ -33,3 +33,10 @@ the MQTT bridge configuration.
 - `firmware/include/secrets.h` — Wi-Fi and MQTT settings.
 - `.env*` — local deployment credentials; ignored.
 - `services/mqtt_bridge/.env` — bridge credentials; ignored.
+
+## History status (2026-12-07)
+
+The only `firmware/include/secrets.h` blob in public history (commit `a285a61`)
+contains placeholder values (`YOUR_WIFI_SSID`, `YOUR_WIFI_PASSWORD`) and no real
+credentials. No rotation is required for that blob. The working copy still needs
+a real 2.4 GHz SSID/password; it remains ignored by Git.

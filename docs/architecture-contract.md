@@ -12,16 +12,17 @@ Dataset: Kaggle `vmalyi/run-or-walk` (88,588 samples, iPhone 5c on wrist, ~50 Hz
 - `activity`: **0 = walk, 1 = run** (verified: class 1 has accel std 0.95 vs 0.23, gyro mag 2.73 vs 1.91).
 - `wrist`: 0 / 1 (left/right). Single user `viktor`.
 
-**Firmware MUST convert LSM6DSL raw LSB to these exact units** so the model transfers:
-- accel ±2 g FS → 0.061 mg/LSB → `g = raw * 0.000061`
-- gyro ±2000 dps FS → 70 mdps/LSB → `rad/s = raw * 0.0700 * (π/180)`
-- LSM6DSL raw also includes gravity — matches the dataset. Do **not** apply gravity removal.
+**Firmware MUST convert ICM20608 raw LSB to these exact units** so the model transfers:
+- accel ±4 g FS → 8192 LSB/g → `g = raw / 8192`
+- gyro ±1000 dps FS → 32.8 LSB/(deg/s) → `rad/s = raw / 32.8 * (π/180)`
+- ICM20608 raw also includes gravity — matches the dataset. Do **not** apply gravity removal.
+- The physical RT-Spark exposes the ICM20608 at `0x68` on soft I2C2 (`SCL PF1`, `SDA PF0`, `WHO_AM_I=0xAF`). The lab manual's LSM6DSL name does not match the board.
 
 ## 1. System topology
 
 ```
 RT-Spark (STM32F407ZGT6)
-  LSM6DSL accel+gyro  ──► 10-sample buffer ──► MQTT publish (1 msg/sec)
+  ICM20608 accel+gyro  ──► 10-sample buffer ──► MQTT publish (1 msg/sec)
                                                 │ topic: lab3/<device_id>/telemetry
                                                 ▼
                                     MQTT broker (Mosquitto or managed)
@@ -53,7 +54,7 @@ QoS 0, JSON (compact), UTF-8.
 }
 ```
 
-- `samples` = one **1-second window** at **10 Hz** → 10 samples (honours the spec's *"take a sensor reading every second and send an MQTT message"* while still supplying temporal data for the model). The firmware's LSM6DSL task samples every 100 ms.
+- `samples` = one **1-second window** at **10 Hz** → 10 samples (honours the spec's *"take a sensor reading every second and send an MQTT message"* while still supplying temporal data for the model). The firmware's ICM20608 task samples every 100 ms.
 - Units per §0. `hz` = actual sample rate of the window (10).
 - The deployed model was trained on 10-sample windows (`cloud/ml/train.py`), so the firmware sends exactly that window. Do not send a 50-sample window to this model without retraining and re-exporting `lib/model.json`.
 

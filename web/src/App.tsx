@@ -320,14 +320,14 @@ export function App() {
                 <Cpu className="w-3.5 h-3.5" /> MCU NODE
               </div>
               <div className="text-sm font-medium text-zinc-200">STM32F407ZGT6</div>
-              <div className="text-xs text-zinc-500 font-mono mt-0.5">LSM6DSL 50Hz (SPI/I2C)</div>
+              <div className="text-xs text-zinc-500 font-mono mt-0.5">ICM20608 10Hz (I2C)</div>
             </div>
 
             <div className="p-4 rounded-xl bg-zinc-900/30 border border-zinc-800/60">
               <div className="flex items-center gap-2 text-zinc-500 text-xs font-mono mb-1">
                 <Radio className="w-3.5 h-3.5" /> UPLINK
               </div>
-              <div className="text-sm font-medium text-zinc-200">ISM43362 / Web API</div>
+              <div className="text-sm font-medium text-zinc-200">RW007 Wi-Fi / MQTT</div>
               <div className="text-xs text-zinc-500 font-mono mt-0.5">HTTPS & Serial JSON</div>
             </div>
 

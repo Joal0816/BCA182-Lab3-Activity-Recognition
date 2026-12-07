@@ -11,11 +11,11 @@
 
 ## 1. Objective and architecture
 
-The system classifies walk and run motion from the onboard LSM6DSL and exposes
+The system classifies walk and run motion from the onboard ICM20608 and exposes
 the prediction to a mobile client. The data path is:
 
 ```
-LSM6DSL (I2C1)
+ICM20608 (soft I2C2, PF1/PF0)
   -> FreeRTOS sensor task
   -> 10-sample / 1 s window
   -> MQTT publish (RW007 SPI2)
@@ -30,14 +30,18 @@ LSM6DSL (I2C1)
 
 ## 2. Firmware
 
-- **Sensor:** LSM6DSL at I2C address `0x6A` on PB8/PB9. The driver sets the
-  accelerometer and gyroscope to 52 Hz, converts acceleration to `g`, and
-  angular velocity to `rad/s`.
+- **Sensor:** ICM20608 on the RT-Spark's soft I2C2 (`SCL PF1`, `SDA PF0`) at
+  address `0x68`. The board reports `WHO_AM_I=0xAF` (datasheet `0xAE`); this is
+  the same IMU verified on the Project 1 RT-Spark unit. The lab manual names the
+  LSM6DSL, but the physical board and the RT-Spark BSP expose the ICM20608.
+  The driver sets 10 Hz output, ±4 g accelerometer, and ±1000 dps gyroscope,
+  then converts acceleration to `g` and angular velocity to `rad/s`.
 - **Sampling:** the sensor task reads one sample every 100 ms. A window is
   exactly 10 samples (approximately 1 s), matching `cloud/ml/train.py` and
   `lib/features.ts`.
-- **Failure behavior:** a failed sensor read drops the window and logs the
-  failure. The firmware does not generate synthetic walk/run samples.
+- **Failure behavior:** a failed sensor read drops the window, reinitializes the
+  bus, and logs the failure. The firmware does not generate synthetic walk/run
+  samples.
 - **RTOS:** three FreeRTOS tasks: Sensor, Telemetry, and Health. A one-slot
   queue carries the latest window; the telemetry task keeps the newest unsent
   payload.
@@ -47,8 +51,8 @@ LSM6DSL (I2C1)
   CONNACK/PINGRESP.
 - **Topic:** `lab3/rt-spark-01/telemetry`. Payload:
   `{"device_id","seq","samples":[{"ax","ay","az","gx","gy","gz"}]}`.
-- **Build:** `pio run -e rt_spark_f407` passes. PlatformIO reports 68,448 bytes
-  RAM and 65,544 bytes flash.
+- **Build:** `pio run -e rt_spark_f407` passes. PlatformIO reports 69,972 bytes
+  RAM and 64,776 bytes flash.
 
 ## 3. Cloud classifier and API
 
@@ -66,7 +70,9 @@ LSM6DSL (I2C1)
   `GET /api/health` serve the client. `x-ingest-token` is required when
   `INGEST_TOKEN` is configured.
 - **Bridge:** `services/mqtt_bridge` subscribes to `lab3/+/telemetry` and
-  forwards each payload to `/api/ingest`.
+  forwards each payload to `/api/ingest`. A GitHub Actions runner
+  (`.github/workflows/mqtt-bridge.yml`) performs the same subscription in the
+  cloud for demos; dispatch it with `gh workflow run mqtt-bridge.yml`.
 
 ## 4. Client
 
@@ -83,9 +89,19 @@ not performed in this workspace.
 
 ## 5. Verification and limitations
 
-- `pio run -e rt_spark_f407` passes.
+- `pio run -e rt_spark_f407` passes at 64,776 bytes flash and 69,972 bytes RAM.
 - `python -m py_compile services/mqtt_bridge/bridge.py` passes.
-- The firmware has not been uploaded or connected to a live broker in this
-  workspace. RW007 wiring, Wi-Fi association, MQTT delivery, Supabase
-  insertion, and PWA display remain hardware/runtime evidence to collect.
+- **Sensor hardware (2026-12-07):** the image was flashed over ST-Link on
+  `COM7`. The boot log reports `ICM20608 ready WHO_AM_I=0xAF PWR1=0x01
+  ACCEL=0x08 GYRO=0x10`; after one second at rest, `ax=-0.303 ay=-0.461
+  az=0.914 gx=0.000 gy=-0.009 gz=-0.004` (|a| ≈ 1.07 g), and
+  `[SENSOR] window 9 queued`.
+- **Cloud bridge (2026-12-07):** GitHub Actions run `47765104040` connected to
+  `broker.emqx.io`; a test window published to
+  `lab3/bridge-selftest/telemetry` was stored as `bridge-selftest / walk /
+  0.9996` by the live Vercel/Supabase API.
+- **Still pending:** `firmware/include/secrets.h` has the placeholder
+  `YOUR_WIFI_SSID`, so the RW007 join fails and no `rt-spark-01` telemetry row
+  exists yet. Fill it with a 2.4 GHz SSID/password and flash to complete the
+  board-to-cloud path. Physical APK installation on a phone is also unverified.
 - This report reflects the current source tree; regenerate the PDF after edits.
