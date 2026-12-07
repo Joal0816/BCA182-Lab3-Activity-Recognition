@@ -99,6 +99,8 @@ for up to 350 minutes per dispatch; trigger it before the demo. The local
 - `docs/BCA182_Lab3_Submission_and_Demo_Guide.pdf`: submission checklist,
   demo script, and embedded phone evidence.
 - `docs/BCA182_Lab3_Complete_Submission.pdf`: report plus guide in one PDF.
+- `docs/lab3_twa2.png` and `docs/lab3_history.png`: phone evidence used in the
+  guide.
 
 ## Current verification boundary
 
