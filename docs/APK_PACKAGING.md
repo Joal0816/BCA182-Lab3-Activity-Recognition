@@ -19,6 +19,25 @@ The Kinesis PWA satisfies all Progressive Web App criteria (installable manifest
 - APK signature v2 and v3 verification passed. Physical-device installation is
   not verified in this workspace.
 
+## Install the signed APK
+
+1. Copy `artifacts/kinesis-bca182-lab3.apk` to the phone (USB, cloud drive, or
+   `adb`).
+2. Allow installs from the file manager or browser used to open the APK.
+3. Open the installed `Kinesis` app; it loads `https://kinesis.joalvergs.tech`
+   and shows the live prediction and history.
+
+With USB debugging enabled, the direct path is:
+
+```sh
+adb install -r artifacts/kinesis-bca182-lab3.apk
+adb shell pm list packages | grep tech.joalvergs.kinesis
+adb shell monkey -p tech.joalvergs.kinesis 1
+```
+
+Physical-device installation and launch are still unverified in this workspace
+because no Android device is connected.
+
 ## Method 1: Google Bubblewrap CLI (Trusted Web Activity - Recommended)
 
 Bubblewrap compiles the PWA directly into an Android Studio APK / AAB container using Google's official Trusted Web Activity standard:
