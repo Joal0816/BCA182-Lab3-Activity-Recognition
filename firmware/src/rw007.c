@@ -464,6 +464,9 @@ bool rw007_join(void)
     if (send_cmd(2U, NULL, 0) && read_value(2U, mac, &mac_len, 5000U) &&
         mac_len == 6U) {
         memcpy(wifi_mac, mac, 6);
+        memcpy(wifi_netif.hwaddr, mac, 6);
+        printf("[WIFI] mac=%02X:%02X:%02X:%02X:%02X:%02X\r\n",
+               mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
     }
 
     if (!wifi_dhcp_started) {

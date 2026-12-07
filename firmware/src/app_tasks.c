@@ -91,7 +91,7 @@ static void sensor_task(void *argument)
 static void telemetry_task(void *argument)
 {
     (void)argument;
-    TelemetryMessage message;
+    static TelemetryMessage message;
     bool network_ready = false;
     bool pending = false;
 
@@ -147,8 +147,8 @@ void app_tasks_start(void)
     configASSERT(s_telemetry_queue != NULL);
 
     configASSERT(xTaskCreate(sensor_task, "Sensor", 768U, NULL, 3U, NULL) == pdPASS);
-    configASSERT(xTaskCreate(telemetry_task, "Telemetry", 2048U, NULL, 2U, NULL) == pdPASS);
-    configASSERT(xTaskCreate(health_task, "Health", 256U, NULL, 1U, NULL) == pdPASS);
+    configASSERT(xTaskCreate(telemetry_task, "Telemetry", 4096U, NULL, 2U, NULL) == pdPASS);
+    configASSERT(xTaskCreate(health_task, "Health", 512U, NULL, 1U, NULL) == pdPASS);
 
     vTaskStartScheduler();
     for (;;) {

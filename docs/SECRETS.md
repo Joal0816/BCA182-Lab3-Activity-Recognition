@@ -38,5 +38,5 @@ the MQTT bridge configuration.
 
 The only `firmware/include/secrets.h` blob in public history (commit `a285a61`)
 contains placeholder values (`YOUR_WIFI_SSID`, `YOUR_WIFI_PASSWORD`) and no real
-credentials. No rotation is required for that blob. The working copy still needs
-a real 2.4 GHz SSID/password; it remains ignored by Git.
+credentials. No rotation is required for that blob. The working copy is configured locally for a 2.4 GHz hotspot; the credential
+stays in the ignored `secrets.h` and is not committed.

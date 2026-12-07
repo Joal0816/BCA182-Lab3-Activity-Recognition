@@ -45,6 +45,9 @@ ICM20608 (soft I2C2, PF1/PF0)
 - **RTOS:** three FreeRTOS tasks: Sensor, Telemetry, and Health. A one-slot
   queue carries the latest window; the telemetry task keeps the newest unsent
   payload.
+- **Stack sizing:** on-target runs found and fixed two stack overflows. The
+  Sensor and Telemetry payload buffers are static, and the task stacks are 768,
+  4096, and 512 words for Sensor, Telemetry, and Health.
 - **Transport:** RW007 over SPI2 (SCK PB13, MISO PC2, MOSI PC3, CS PF10, RST
   PG15, INT PG11), lwIP in `NO_SYS` mode, and a minimal MQTT 3.1.1 client.
   The client sends CONNECT, PUBLISH QoS 0, and PINGREQ, and consumes
@@ -102,8 +105,9 @@ Physical-device installation was not performed in this workspace.
   `broker.emqx.io`; a test window published to
   `lab3/bridge-selftest/telemetry` was stored as `bridge-selftest / walk /
   0.9996` by the live Vercel/Supabase API.
-- **Still pending:** `firmware/include/secrets.h` has the placeholder
-  `YOUR_WIFI_SSID`, so the RW007 join fails and no `rt-spark-01` telemetry row
-  exists yet. Fill it with a 2.4 GHz SSID/password and flash to complete the
-  board-to-cloud path. Physical APK installation on a phone is also unverified.
+- **Still pending:** the local `secrets.h` is configured for a 2.4 GHz hotspot,
+  but that hotspot was not visible during the verification window; the RW007
+  join/DHCP did not complete and no `rt-spark-01` row exists yet. The firmware
+  now copies the module MAC into `netif->hwaddr` before DHCP and uses the larger
+  task stacks above. Physical APK installation on a phone is also unverified.
 - This report reflects the current source tree; regenerate the PDF after edits.
