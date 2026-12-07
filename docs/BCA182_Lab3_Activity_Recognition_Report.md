@@ -101,13 +101,13 @@ Physical-device installation was not performed in this workspace.
   ACCEL=0x08 GYRO=0x10`; after one second at rest, `ax=-0.303 ay=-0.461
   az=0.914 gx=0.000 gy=-0.009 gz=-0.004` (|a| ≈ 1.07 g), and
   `[SENSOR] window 9 queued`.
-- **Cloud bridge (2026-12-07):** GitHub Actions run `47765104040` connected to
-  `broker.emqx.io`; a test window published to
-  `lab3/bridge-selftest/telemetry` was stored as `bridge-selftest / walk /
-  0.9996` by the live Vercel/Supabase API.
-- **Still pending:** the local `secrets.h` is configured for a 2.4 GHz hotspot,
-  but that hotspot was not visible during the verification window; the RW007
-  join/DHCP did not complete and no `rt-spark-01` row exists yet. The firmware
-  now copies the module MAC into `netif->hwaddr` before DHCP and uses the larger
-  task stacks above. Physical APK installation on a phone is also unverified.
+- **Cloud bridge (2026-12-07):** GitHub Actions runs `47765104040` and
+  `47825193525` connected to `broker.emqx.io`. A test window was stored as
+  `bridge-selftest / walk / 0.9996`; the board path then stored 59
+  `rt-spark-01` windows, with the latest prediction `walk` at 0.9989.
+- **Board-to-cloud (2026-12-07):** the board joined the configured 2.4 GHz
+  network, obtained `192.168.1.7`, and connected to MQTT. The module MAC
+  (`FC:58:4A:A6:E5:06`) is now copied into `netif->hwaddr` before DHCP, and the
+  768/4096/512-word task stacks ran without overflow.
+- **Still pending:** physical APK installation on a phone.
 - This report reflects the current source tree; regenerate the PDF after edits.

@@ -107,11 +107,11 @@ The deployed API is verified: `/api/health` 200, `/api/ingest` 200,
 to `lab3/bridge-selftest/telemetry` reached the GitHub Actions bridge, was
 classified, and was stored as `bridge-selftest / walk / 0.9996`.
 
-The local `firmware/include/secrets.h` is configured for a 2.4 GHz hotspot, but
-that hotspot was not visible during the verification window, so the RW007 could
-not complete association/DHCP and no `rt-spark-01` row exists yet. Two on-target
-stack overflows were fixed (static Sensor/Telemetry buffers and 768/4096/512-word
-task stacks), and the module MAC is now copied into `netif->hwaddr` before DHCP.
-Physical APK installation on a phone is also unverified. The report is generated from
+The local `firmware/include/secrets.h` is configured for a 2.4 GHz network. The
+board joined it, obtained `192.168.1.7`, connected MQTT, and stored live
+`rt-spark-01` predictions (latest `walk` 0.9989). The two on-target stack
+overflows are fixed, and the module MAC is now copied into `netif->hwaddr`
+before DHCP; DHCP succeeded immediately after that fix. Physical APK
+installation on a phone is still unverified. The report is generated from
 `docs/BCA182_Lab3_Activity_Recognition_Report.md`; regenerate the PDF after
 editing that source.
