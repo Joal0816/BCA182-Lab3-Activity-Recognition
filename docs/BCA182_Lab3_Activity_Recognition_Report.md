@@ -113,5 +113,5 @@ The APK was installed over adb on a Samsung SM-A175F (Galaxy A17), the package
   768/4096/512-word task stacks ran without overflow.
 - **Client hardware (2026-12-07):** the signed APK installed over adb on a
   Samsung SM-A175F and launched as a TWA. The phone displayed Node
-  `rt-spark-01`, WALK, 100.0% confidence.
+  `rt-spark-01`, WALK, 100.0% confidence, and a 20-record Telemetry Feed.
 - This report reflects the current source tree; regenerate the PDF after edits.

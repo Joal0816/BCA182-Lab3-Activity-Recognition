@@ -113,6 +113,6 @@ board joined it, obtained `192.168.1.7`, connected MQTT, and stored live
 overflows are fixed, and the module MAC is now copied into `netif->hwaddr`
 before DHCP; DHCP succeeded immediately after that fix. The signed APK was
 installed over adb on a Samsung SM-A175F (Galaxy A17); the TWA launched and
-showed `rt-spark-01` WALK at 100.0% confidence. The report is generated from
+showed `rt-spark-01` WALK at 100.0% confidence with a 20-record Telemetry Feed. The report is generated from
 `docs/BCA182_Lab3_Activity_Recognition_Report.md`; regenerate the PDF after
 editing that source.
