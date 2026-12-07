@@ -1,0 +1,35 @@
+name: Lab 3 MQTT bridge
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lab3-mqtt-bridge
+  cancel-in-progress: false
+
+jobs:
+  bridge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      MQTT_HOST: broker.emqx.io
+      MQTT_PORT: "1883"
+      MQTT_TOPIC: lab3/+/telemetry
+      MQTT_CLIENT_ID: lab3-ingest-bridge-gha
+      MQTT_USERNAME: ""
+      MQTT_PASSWORD: ""
+      INGEST_URL: https://kinesis.joalvergs.tech/api/ingest
+      # The deployed PWA already sends this token from public source.
+      INGEST_TOKEN: demo-token
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install bridge dependencies
+        run: pip install -r services/mqtt_bridge/requirements.txt
+      - name: Run bridge
+        run: python services/mqtt_bridge/bridge.py

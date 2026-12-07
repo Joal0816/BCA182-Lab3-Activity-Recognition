@@ -1,8 +1,8 @@
 /*
  * Lab 3 FreeRTOS tasks: sensor window acquisition and MQTT publication.
  *
- * The sensor task never invents samples. If the LSM6DSL read fails, the
- * window is dropped and the failure is logged.
+ * The sensor task never invents samples. If the ICM20608 read fails, the
+ * window is dropped, the bus is reinitialized, and the failure is logged.
  */
 
 #include "app_tasks.h"
@@ -12,7 +12,7 @@
 #include "queue.h"
 
 #include "json_pub.h"
-#include "lsm6dsl.h"
+#include "icm20608.h"
 #include "mqtt_client.h"
 #include "rw007.h"
 
@@ -21,9 +21,6 @@
 #include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
-
-extern I2C_HandleTypeDef hi2c1;
-void I2C1_Init(void);
 
 #define WINDOW_SIZE 10
 #define PAYLOAD_MAX 1600
@@ -38,33 +35,52 @@ static QueueHandle_t s_telemetry_queue;
 static void sensor_task(void *argument)
 {
     (void)argument;
+    static TelemetryMessage message;
     imu_sample_t window[WINDOW_SIZE];
-    TelemetryMessage message;
     uint32_t sequence = 0;
 
-    I2C1_Init();
-    if (!lsm6dsl_init()) {
-        printf("[SENSOR] LSM6DSL init failed; waiting for a valid device\r\n");
+    bool sensor_ready = icm20608_init();
+    if (!sensor_ready) {
+        printf("[SENSOR] ICM20608 init failed; retrying\r\n");
     }
 
     for (;;) {
+        if (!sensor_ready) {
+            sensor_ready = icm20608_init();
+            if (!sensor_ready) {
+                vTaskDelay(pdMS_TO_TICKS(5000U));
+                continue;
+            }
+        }
+
         bool valid = true;
         for (size_t i = 0; i < WINDOW_SIZE; i++) {
-            if (!lsm6dsl_read_sample(&window[i])) {
+            if (!icm20608_read_sample(&window[i])) {
                 valid = false;
             }
             vTaskDelay(pdMS_TO_TICKS(SENSOR_PERIOD_MS));
         }
 
         if (!valid) {
-            printf("[SENSOR] read failed; window dropped\r\n");
+            sensor_ready = false;
+            printf("[SENSOR] read failed; window dropped, reinitializing\r\n");
             continue;
+        }
+
+        if (sequence == 0U) {
+            printf("[SENSOR] window0 last ax=%.3f ay=%.3f az=%.3f gx=%.3f gy=%.3f gz=%.3f\r\n",
+                   window[WINDOW_SIZE - 1U].ax, window[WINDOW_SIZE - 1U].ay,
+                   window[WINDOW_SIZE - 1U].az, window[WINDOW_SIZE - 1U].gx,
+                   window[WINDOW_SIZE - 1U].gy, window[WINDOW_SIZE - 1U].gz);
         }
 
         const int length = format_telemetry_payload(
             message.json, sizeof(message.json), "rt-spark-01", sequence++,
             window, WINDOW_SIZE);
         if (length > 0) {
+            if ((sequence % 10U) == 0U) {
+                printf("[SENSOR] window %lu queued\r\n", (unsigned long)(sequence - 1U));
+            }
             (void)xQueueOverwrite(s_telemetry_queue, &message);
         } else {
             printf("[SENSOR] payload formatting failed\r\n");
@@ -130,7 +146,7 @@ void app_tasks_start(void)
     s_telemetry_queue = xQueueCreate(1U, sizeof(TelemetryMessage));
     configASSERT(s_telemetry_queue != NULL);
 
-    configASSERT(xTaskCreate(sensor_task, "Sensor", 512U, NULL, 3U, NULL) == pdPASS);
+    configASSERT(xTaskCreate(sensor_task, "Sensor", 768U, NULL, 3U, NULL) == pdPASS);
     configASSERT(xTaskCreate(telemetry_task, "Telemetry", 2048U, NULL, 2U, NULL) == pdPASS);
     configASSERT(xTaskCreate(health_task, "Health", 256U, NULL, 1U, NULL) == pdPASS);
 

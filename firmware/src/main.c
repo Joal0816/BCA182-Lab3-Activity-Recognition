@@ -1,7 +1,7 @@
 /*
  * BCA182 Laboratory Activity 3 - RT-Spark Activity Node
  *
- * LSM6DSL -> 10-sample window -> MQTT telemetry. The RW007 Wi-Fi transport is
+ * ICM20608 -> 10-sample window -> MQTT telemetry. The RW007 Wi-Fi transport is
  * the verified RT-Spark path used by Project 1; the broker/payload contract is
  * documented in README.md and services/mqtt_bridge/.
  */
