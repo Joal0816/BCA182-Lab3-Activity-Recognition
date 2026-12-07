@@ -94,6 +94,10 @@ for up to 350 minutes per dispatch; trigger it before the demo. The local
 - `supabase/migrations/`: Postgres schema for `activity_records`.
 - `web/`: Production-grade PWA.
 - `docs/`: DNS, architecture, and Android APK packaging instructions.
+- `docs/BCA182_Lab3_Activity_Recognition_Report.pdf`: final laboratory
+  report.
+- `docs/BCA182_Lab3_Submission_and_Demo_Guide.pdf`: submission checklist,
+  demo script, and embedded phone evidence.
 
 ## Current verification boundary
 
