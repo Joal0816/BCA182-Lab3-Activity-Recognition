@@ -90,7 +90,9 @@ Signed artifacts are `artifacts/kinesis-bca182-lab3.apk` and
 The APK signature v2/v3 verification passed; its SHA-256 is
 `1c76429c28f01b2a724c2fb319dff4af266eab3040824688f4bf3ee47cd9bcd8`, and
 `/.well-known/assetlinks.json` serves the matching certificate fingerprint.
-Physical-device installation was not performed in this workspace.
+The APK was installed over adb on a Samsung SM-A175F (Galaxy A17), the package
+`tech.joalvergs.kinesis` is present, and the TWA launched and displayed
+`rt-spark-01` WALK at 100.0% confidence.
 
 ## 5. Verification and limitations
 
@@ -109,5 +111,7 @@ Physical-device installation was not performed in this workspace.
   network, obtained `192.168.1.7`, and connected to MQTT. The module MAC
   (`FC:58:4A:A6:E5:06`) is now copied into `netif->hwaddr` before DHCP, and the
   768/4096/512-word task stacks ran without overflow.
-- **Still pending:** physical APK installation on a phone.
+- **Client hardware (2026-12-07):** the signed APK installed over adb on a
+  Samsung SM-A175F and launched as a TWA. The phone displayed Node
+  `rt-spark-01`, WALK, 100.0% confidence.
 - This report reflects the current source tree; regenerate the PDF after edits.

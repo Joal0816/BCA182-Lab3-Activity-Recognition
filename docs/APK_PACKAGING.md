@@ -16,8 +16,9 @@ The Kinesis PWA satisfies all Progressive Web App criteria (installable manifest
   `A0:BA:18:D6:01:47:54:3F:5D:FC:92:36:F6:77:55:3F:96:B4:3B:E1:EB:9B:62:73:3F:BA:8C:8F:C7:27:8E:28`.
   The matching asset-links value replaces the old fingerprint; deploy it with
   the site.
-- APK signature v2 and v3 verification passed. Physical-device installation is
-  not verified in this workspace.
+- APK signature v2 and v3 verification passed. The APK was installed over adb
+  on a Samsung SM-A175F (Galaxy A17); the package is present and the TWA
+  launched, showing `rt-spark-01` WALK at 100.0% confidence.
 
 ## Install the signed APK
 
@@ -35,8 +36,8 @@ adb shell pm list packages | grep tech.joalvergs.kinesis
 adb shell monkey -p tech.joalvergs.kinesis 1
 ```
 
-Physical-device installation and launch are still unverified in this workspace
-because no Android device is connected.
+Physical-device installation and launch were verified on the Samsung SM-A175F:
+the package is present and the TWA displayed `rt-spark-01` WALK.
 
 ## Method 1: Google Bubblewrap CLI (Trusted Web Activity - Recommended)
 
